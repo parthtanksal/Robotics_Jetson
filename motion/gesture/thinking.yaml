@@ -1,0 +1,87 @@
+# thinking.yaml
+# Right arm raises to chin area — left arm crosses loosely at waist.
+# Gives a natural contemplation body pose.
+
+name: thinking
+description: "Right arm at chin — left arm crosses at waist — contemplation pose"
+loop: false
+speed_multiplier: 0.85
+
+keyframes:
+  - time: 0.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "neutral"
+
+  - time: 1.0
+    right_joints:
+      shoulder_pitch: 50
+      shoulder_yaw: -15
+      elbow: 85
+      wrist: -35
+    left_joints:
+      shoulder_pitch: 20
+      shoulder_yaw: 25
+      elbow: 70
+      wrist: 10
+    comment: "right to chin — left crosses inward at waist"
+
+  - time: 1.9
+    right_joints:
+      shoulder_pitch: 52
+      shoulder_yaw: -14
+      elbow: 87
+      wrist: -32
+    left_joints:
+      shoulder_pitch: 22
+      shoulder_yaw: 24
+      elbow: 72
+      wrist: 12
+    comment: "subtle ponder shift — right tilts slightly"
+
+  - time: 2.8
+    right_joints:
+      shoulder_pitch: 50
+      shoulder_yaw: -16
+      elbow: 85
+      wrist: -38
+    left_joints:
+      shoulder_pitch: 20
+      shoulder_yaw: 26
+      elbow: 70
+      wrist: 8
+    comment: "tilt other way"
+
+  - time: 3.7
+    right_joints:
+      shoulder_pitch: 52
+      shoulder_yaw: -14
+      elbow: 87
+      wrist: -32
+    left_joints:
+      shoulder_pitch: 22
+      shoulder_yaw: 24
+      elbow: 72
+      wrist: 12
+    comment: "hold pose"
+
+  - time: 4.6
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "return to neutral"

@@ -1,0 +1,100 @@
+# greet.yaml
+# Right arm waves — left arm holds a natural relaxed companion pose.
+# Mirroring: shoulder_yaw is negated on left side automatically in code.
+
+name: greet
+description: "Right arm waves hello — left arm relaxed companion pose"
+loop: false
+speed_multiplier: 1.0
+
+keyframes:
+  - time: 0.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "both arms hanging down — neutral"
+
+  - time: 0.7
+    right_joints:
+      shoulder_pitch: 70
+      shoulder_yaw: -15
+      elbow: 40
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 8
+      shoulder_yaw: 5
+      elbow: 12
+      wrist: 0
+    comment: "right arm raised to wave height — left slightly lifted as companion"
+
+  - time: 1.1
+    right_joints:
+      shoulder_pitch: 72
+      shoulder_yaw: -45
+      elbow: 42
+      wrist: 30
+    left_joints:
+      shoulder_pitch: 10
+      shoulder_yaw: 5
+      elbow: 14
+      wrist: 5
+    comment: "right wrist wave up"
+
+  - time: 1.4
+    right_joints:
+      shoulder_pitch: 72
+      shoulder_yaw: -15
+      elbow: 42
+      wrist: 30
+    left_joints:
+      shoulder_pitch: 8
+      shoulder_yaw: 3
+      elbow: 12
+      wrist: -5
+    comment: "right wrist wave down"
+
+  - time: 1.7
+    right_joints:
+      shoulder_pitch: 72
+      shoulder_yaw: -45
+      elbow: 42
+      wrist: 30
+    left_joints:
+      shoulder_pitch: 10
+      shoulder_yaw: 5
+      elbow: 14
+      wrist: 5
+    comment: "right wrist wave up again"
+
+  - time: 2.0
+    right_joints:
+      shoulder_pitch: 72
+      shoulder_yaw: -15
+      elbow: 42
+      wrist: 30
+    left_joints:
+      shoulder_pitch: 8
+      shoulder_yaw: 3
+      elbow: 12
+      wrist: -5
+    comment: "right wrist wave down again"
+
+  - time: 2.7
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "both arms return to neutral"

@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V2 Robot Dual-Arm Simulator</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            max-width: 300px;
+            backdrop-filter: blur(10px);
+        }
+        h2 {
+            margin: 0 0 15px 0;
+            color: #333;
+            font-size: 20px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+        .value-display {
+            display: inline-block;
+            float: right;
+            color: #667eea;
+            font-weight: bold;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .gesture-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .gesture-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .reset-btn {
+            background: #ff6b6b;
+            color: white;
+        }
+        .reset-btn:hover {
+            background: #ff5252;
+        }
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 12px;
+            color: #333;
+        }
+        .arm-label {
+            font-weight: bold;
+            color: #667eea;
+            margin-top: 10px;
+            border-top: 2px solid #eee;
+            padding-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    
+    <div id="controls">
+        <h2>🤖 Dual Arm Controller</h2>
+        
+        <div class="arm-label">RIGHT ARM</div>
+        
+        <div class="control-group">
+            <label>Shoulder Pitch <span class="value-display" id="r-sp-val">0°</span></label>
+            <input type="range" id="r-shoulder-pitch" min="-90" max="90" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Shoulder Yaw <span class="value-display" id="r-sy-val">0°</span></label>
+            <input type="range" id="r-shoulder-yaw" min="-90" max="90" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Elbow <span class="value-display" id="r-e-val">0°</span></label>
+            <input type="range" id="r-elbow" min="0" max="135" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Wrist <span class="value-display" id="r-w-val">0°</span></label>
+            <input type="range" id="r-wrist" min="-90" max="90" value="0" step="1">
+        </div>
+
+        <div class="arm-label">LEFT ARM</div>
+        
+        <div class="control-group">
+            <label>Shoulder Pitch <span class="value-display" id="l-sp-val">0°</span></label>
+            <input type="range" id="l-shoulder-pitch" min="-90" max="90" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Shoulder Yaw <span class="value-display" id="l-sy-val">0°</span></label>
+            <input type="range" id="l-shoulder-yaw" min="-90" max="90" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Elbow <span class="value-display" id="l-e-val">0°</span></label>
+            <input type="range" id="l-elbow" min="0" max="135" value="0" step="1">
+        </div>
+        
+        <div class="control-group">
+            <label>Wrist <span class="value-display" id="l-w-val">0°</span></label>
+            <input type="range" id="l-wrist" min="-90" max="90" value="0" step="1">
+        </div>
+        
+        <button class="gesture-btn" onclick="playGreet()">👋 Greet</button>
+        <button class="gesture-btn" onclick="playNamaskar()">🙏 Namaskar</button>
+        <button class="gesture-btn" onclick="playThinking()">🤔 Thinking</button>
+        <button class="reset-btn" onclick="resetPose()">↺ Reset</button>
+    </div>
+    
+    <div id="info">
+        <strong>Controls:</strong><br>
+        • Drag to rotate view<br>
+        • Scroll to zoom<br>
+        • Use sliders for manual control<br>
+        • Click gestures for animations
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer, rightArm, leftArm;
+        let animating = false;
+        
+        // Arm segment lengths (scale: 1 unit = 10cm)
+        const UPPER_ARM = 3.0;
+        const FOREARM = 2.5;
+        const HAND = 1.0;
+        
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf0f0f5);
+            scene.fog = new THREE.Fog(0xf0f0f5, 10, 50);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(8, 5, 12);
+            camera.lookAt(0, 3, 0);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('container').appendChild(renderer.domElement);
+            
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            mainLight.position.set(5, 10, 5);
+            mainLight.castShadow = true;
+            mainLight.shadow.camera.left = -10;
+            mainLight.shadow.camera.right = 10;
+            mainLight.shadow.camera.top = 10;
+            mainLight.shadow.camera.bottom = -10;
+            scene.add(mainLight);
+            
+            const fillLight = new THREE.DirectionalLight(0x9999ff, 0.3);
+            fillLight.position.set(-5, 3, -5);
+            scene.add(fillLight);
+            
+            // Ground
+            const groundGeo = new THREE.PlaneGeometry(20, 20);
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: 0xe0e0e8,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Grid
+            const gridHelper = new THREE.GridHelper(20, 20, 0xcccccc, 0xdddddd);
+            scene.add(gridHelper);
+            
+            // Robot body (torso)
+            const bodyGeo = new THREE.BoxGeometry(2, 3, 1);
+            const bodyMat = new THREE.MeshStandardMaterial({ 
+                color: 0x667eea,
+                roughness: 0.4,
+                metalness: 0.6
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 3;
+            body.castShadow = true;
+            scene.add(body);
+            
+            // Head
+            const headGeo = new THREE.SphereGeometry(0.6, 32, 32);
+            const headMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff,
+                roughness: 0.3,
+                metalness: 0.7
+            });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.set(0, 5.2, 0);
+            head.castShadow = true;
+            scene.add(head);
+            
+            // Eyes
+            const eyeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.2, 5.3, 0.5);
+            scene.add(leftEye);
+            const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.2, 5.3, 0.5);
+            scene.add(rightEye);
+            
+            // Create arms
+            rightArm = createArm(0xff6b6b, new THREE.Vector3(1.2, 4, 0));
+            leftArm = createArm(0x4ecdc4, new THREE.Vector3(-1.2, 4, 0));
+            
+            // Mouse controls
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+            
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+            });
+            
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if (isDragging && !animating) {
+                    const deltaMove = {
+                        x: e.offsetX - previousMousePosition.x,
+                        y: e.offsetY - previousMousePosition.y
+                    };
+                    
+                    const rotationSpeed = 0.005;
+                    camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), deltaMove.x * rotationSpeed);
+                    
+                    const newY = camera.position.y - deltaMove.y * 0.02;
+                    camera.position.y = Math.max(2, Math.min(15, newY));
+                    camera.lookAt(0, 3, 0);
+                }
+                previousMousePosition = { x: e.offsetX, y: e.offsetY };
+            });
+            
+            renderer.domElement.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = 0.1;
+                const direction = camera.position.clone().sub(new THREE.Vector3(0, 3, 0)).normalize();
+                if (e.deltaY < 0) {
+                    camera.position.sub(direction.multiplyScalar(zoomSpeed));
+                } else {
+                    camera.position.add(direction.multiplyScalar(zoomSpeed));
+                }
+            });
+            
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            // Slider controls
+            setupSliders();
+            
+            animate();
+        }
+        
+        function createArm(color, position) {
+            const arm = {
+                root: new THREE.Group(),
+                shoulder: null,
+                upperArm: null,
+                elbow: null,
+                forearm: null,
+                wrist: null,
+                hand: null
+            };
+            
+            arm.root.position.copy(position);
+            scene.add(arm.root);
+            
+            // Shoulder joint
+            arm.shoulder = new THREE.Group();
+            arm.root.add(arm.shoulder);
+            
+            const shoulderBallGeo = new THREE.SphereGeometry(0.25, 16, 16);
+            const shoulderBallMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const shoulderBall = new THREE.Mesh(shoulderBallGeo, shoulderBallMat);
+            arm.shoulder.add(shoulderBall);
+            
+            // Upper arm
+            const upperArmGeo = new THREE.CylinderGeometry(0.15, 0.15, UPPER_ARM, 16);
+            const upperArmMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.5 });
+            arm.upperArm = new THREE.Mesh(upperArmGeo, upperArmMat);
+            arm.upperArm.position.y = -UPPER_ARM / 2;
+            arm.upperArm.castShadow = true;
+            arm.shoulder.add(arm.upperArm);
+            
+            // Elbow joint
+            arm.elbow = new THREE.Group();
+            arm.elbow.position.y = -UPPER_ARM;
+            arm.shoulder.add(arm.elbow);
+            
+            const elbowBallGeo = new THREE.SphereGeometry(0.2, 16, 16);
+            const elbowBall = new THREE.Mesh(elbowBallGeo, shoulderBallMat);
+            arm.elbow.add(elbowBall);
+            
+            // Forearm
+            const forearmGeo = new THREE.CylinderGeometry(0.12, 0.12, FOREARM, 16);
+            const forearmMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.5 });
+            arm.forearm = new THREE.Mesh(forearmGeo, forearmMat);
+            arm.forearm.position.y = -FOREARM / 2;
+            arm.forearm.castShadow = true;
+            arm.elbow.add(arm.forearm);
+            
+            // Wrist joint
+            arm.wrist = new THREE.Group();
+            arm.wrist.position.y = -FOREARM;
+            arm.elbow.add(arm.wrist);
+            
+            const wristBallGeo = new THREE.SphereGeometry(0.15, 16, 16);
+            const wristBall = new THREE.Mesh(wristBallGeo, shoulderBallMat);
+            arm.wrist.add(wristBall);
+            
+            // Hand
+            const handGeo = new THREE.BoxGeometry(0.3, HAND, 0.15);
+            const handMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.6 });
+            arm.hand = new THREE.Mesh(handGeo, handMat);
+            arm.hand.position.y = -HAND / 2;
+            arm.hand.castShadow = true;
+            arm.wrist.add(arm.hand);
+            
+            return arm;
+        }
+        
+        function setupSliders() {
+            const sliders = {
+                'r-shoulder-pitch': (v) => { rightArm.shoulder.rotation.x = v * Math.PI / 180; },
+                'r-shoulder-yaw': (v) => { rightArm.shoulder.rotation.z = v * Math.PI / 180; },
+                'r-elbow': (v) => { rightArm.elbow.rotation.x = v * Math.PI / 180; },
+                'r-wrist': (v) => { rightArm.wrist.rotation.x = v * Math.PI / 180; },
+                'l-shoulder-pitch': (v) => { leftArm.shoulder.rotation.x = v * Math.PI / 180; },
+                'l-shoulder-yaw': (v) => { leftArm.shoulder.rotation.z = -v * Math.PI / 180; }, // Mirror
+                'l-elbow': (v) => { leftArm.elbow.rotation.x = v * Math.PI / 180; },
+                'l-wrist': (v) => { leftArm.wrist.rotation.x = v * Math.PI / 180; }
+            };
+            
+            Object.keys(sliders).forEach(id => {
+                const slider = document.getElementById(id);
+                const display = document.getElementById(id + '-val');
+                
+                slider.addEventListener('input', (e) => {
+                    if (!animating) {
+                        const value = parseFloat(e.target.value);
+                        display.textContent = value + '°';
+                        sliders[id](value);
+                    }
+                });
+            });
+        }
+        
+        function updateSliders(right, left) {
+            const updates = {
+                'r-shoulder-pitch': right.shoulder_pitch || 0,
+                'r-shoulder-yaw': right.shoulder_yaw || 0,
+                'r-elbow': right.elbow || 0,
+                'r-wrist': right.wrist || 0,
+                'l-shoulder-pitch': left.shoulder_pitch || 0,
+                'l-shoulder-yaw': left.shoulder_yaw || 0,
+                'l-elbow': left.elbow || 0,
+                'l-wrist': left.wrist || 0
+            };
+            
+            Object.keys(updates).forEach(id => {
+                const slider = document.getElementById(id);
+                const display = document.getElementById(id + '-val');
+                slider.value = updates[id];
+                display.textContent = updates[id] + '°';
+            });
+        }
+        
+        function setArmAngles(arm, angles, side) {
+            arm.shoulder.rotation.x = (angles.shoulder_pitch || 0) * Math.PI / 180;
+            arm.shoulder.rotation.z = (angles.shoulder_yaw || 0) * Math.PI / 180 * (side === 'left' ? -1 : 1);
+            arm.elbow.rotation.x = (angles.elbow || 0) * Math.PI / 180;
+            arm.wrist.rotation.x = (angles.wrist || 0) * Math.PI / 180;
+        }
+        
+        function animateGesture(keyframes, duration, loop = false) {
+            if (animating) return;
+            animating = true;
+            
+            const startTime = Date.now();
+            const totalDuration = duration * 1000;
+            
+            function step() {
+                const elapsed = Date.now() - startTime;
+                const t = Math.min(elapsed / totalDuration, 1.0);
+                
+                // Find current keyframe
+                let kf0 = keyframes[0];
+                let kf1 = keyframes[keyframes.length - 1];
+                
+                for (let i = 0; i < keyframes.length - 1; i++) {
+                    const t0 = keyframes[i].time / duration;
+                    const t1 = keyframes[i + 1].time / duration;
+                    if (t >= t0 && t <= t1) {
+                        kf0 = keyframes[i];
+                        kf1 = keyframes[i + 1];
+                        break;
+                    }
+                }
+                
+                // Interpolate
+                const localT = (t - kf0.time / duration) / ((kf1.time - kf0.time) / duration);
+                const eased = easeInOutCubic(Math.max(0, Math.min(1, localT)));
+                
+                const right = lerp(kf0.right, kf1.right, eased);
+                const left = lerp(kf0.left, kf1.left, eased);
+                
+                setArmAngles(rightArm, right, 'right');
+                setArmAngles(leftArm, left, 'left');
+                updateSliders(right, left);
+                
+                if (t < 1.0) {
+                    requestAnimationFrame(step);
+                } else {
+                    if (loop) {
+                        setTimeout(() => animateGesture(keyframes, duration, loop), 500);
+                    } else {
+                        animating = false;
+                    }
+                }
+            }
+            
+            step();
+        }
+        
+        function lerp(a, b, t) {
+            return {
+                shoulder_pitch: (a.shoulder_pitch || 0) + ((b.shoulder_pitch || 0) - (a.shoulder_pitch || 0)) * t,
+                shoulder_yaw: (a.shoulder_yaw || 0) + ((b.shoulder_yaw || 0) - (a.shoulder_yaw || 0)) * t,
+                elbow: (a.elbow || 0) + ((b.elbow || 0) - (a.elbow || 0)) * t,
+                wrist: (a.wrist || 0) + ((b.wrist || 0) - (a.wrist || 0)) * t
+            };
+        }
+        
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+        
+        function playGreet() {
+            const keyframes = [
+                {
+                    time: 0,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 0.5,
+                    right: { shoulder_pitch: -80, shoulder_yaw: -30, elbow: 90, wrist: 20 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 1.0,
+                    right: { shoulder_pitch: -80, shoulder_yaw: -50, elbow: 90, wrist: 20 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 1.5,
+                    right: { shoulder_pitch: -80, shoulder_yaw: -30, elbow: 90, wrist: 20 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 2.0,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                }
+            ];
+            animateGesture(keyframes, 2.0);
+        }
+        
+        function playNamaskar() {
+            const keyframes = [
+                {
+                    time: 0,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 1.0,
+                    right: { shoulder_pitch: -70, shoulder_yaw: 0, elbow: 90, wrist: -20 },
+                    left: { shoulder_pitch: -70, shoulder_yaw: 0, elbow: 90, wrist: -20 }
+                },
+                {
+                    time: 2.5,
+                    right: { shoulder_pitch: -70, shoulder_yaw: 0, elbow: 90, wrist: -20 },
+                    left: { shoulder_pitch: -70, shoulder_yaw: 0, elbow: 90, wrist: -20 }
+                },
+                {
+                    time: 3.5,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                }
+            ];
+            animateGesture(keyframes, 3.5);
+        }
+        
+        function playThinking() {
+            const keyframes = [
+                {
+                    time: 0,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 0.8,
+                    right: { shoulder_pitch: -80, shoulder_yaw: 20, elbow: 120, wrist: 45 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 2.0,
+                    right: { shoulder_pitch: -80, shoulder_yaw: 20, elbow: 120, wrist: 45 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                },
+                {
+                    time: 2.8,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                }
+            ];
+            animateGesture(keyframes, 2.8);
+        }
+        
+        function resetPose() {
+            const keyframes = [
+                {
+                    time: 0,
+                    right: { 
+                        shoulder_pitch: parseFloat(document.getElementById('r-shoulder-pitch').value),
+                        shoulder_yaw: parseFloat(document.getElementById('r-shoulder-yaw').value),
+                        elbow: parseFloat(document.getElementById('r-elbow').value),
+                        wrist: parseFloat(document.getElementById('r-wrist').value)
+                    },
+                    left: { 
+                        shoulder_pitch: parseFloat(document.getElementById('l-shoulder-pitch').value),
+                        shoulder_yaw: parseFloat(document.getElementById('l-shoulder-yaw').value),
+                        elbow: parseFloat(document.getElementById('l-elbow').value),
+                        wrist: parseFloat(document.getElementById('l-wrist').value)
+                    }
+                },
+                {
+                    time: 1.0,
+                    right: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 },
+                    left: { shoulder_pitch: 0, shoulder_yaw: 0, elbow: 0, wrist: 0 }
+                }
+            ];
+            animateGesture(keyframes, 1.0);
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        
+        init();
+    </script>
+</body>
+</html>

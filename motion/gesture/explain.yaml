@@ -1,0 +1,100 @@
+# explain.yaml
+# Both arms move as a presenter — symmetric sweeping gestures.
+# Left arm is a mirror of right (shoulder_yaw sign flips automatically).
+
+name: explain
+description: "Both arms sweep — open presenter gesture while explaining"
+loop: false
+speed_multiplier: 1.0
+
+keyframes:
+  - time: 0.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "neutral"
+
+  - time: 0.6
+    right_joints:
+      shoulder_pitch: 38
+      shoulder_yaw: 0
+      elbow: 55
+      wrist: -10
+    left_joints:
+      shoulder_pitch: -28
+      shoulder_yaw: 0
+      elbow: 45
+      wrist: -5
+    comment: "both arms forward and open — presenting"
+
+  - time: 1.1
+    right_joints:
+      shoulder_pitch: 35
+      shoulder_yaw: -20
+      elbow: 50
+      wrist: -8
+    left_joints:
+      shoulder_pitch: -25
+      shoulder_yaw: -10
+      elbow: 40
+      wrist: -4
+    comment: "both sweep outward — opening up to audience"
+
+  - time: 1.7
+    right_joints:
+      shoulder_pitch: 35
+      shoulder_yaw: -15
+      elbow: 50
+      wrist: -5
+    left_joints:
+      shoulder_pitch: -25
+      shoulder_yaw: -10
+      elbow: 40
+      wrist: -5
+    comment: "both sweep inward — gathering gesture"
+
+  - time: 2.2
+    right_joints:
+      shoulder_pitch: 42
+      shoulder_yaw: -10
+      elbow: 65
+      wrist: -15
+    left_joints:
+      shoulder_pitch: -32
+      shoulder_yaw: -5
+      elbow: 55
+      wrist: -10
+    comment: "both reach forward — emphasis point"
+
+  - time: 2.8
+    right_joints:
+      shoulder_pitch: 30
+      shoulder_yaw: -5
+      elbow: 48
+      wrist: -8
+    left_joints:
+      shoulder_pitch: -20
+      shoulder_yaw: -5
+      elbow: 38
+      wrist: -4
+    comment: "ease back — settling"
+
+  - time: 3.4
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "return to neutral"

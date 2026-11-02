@@ -1,0 +1,74 @@
+# ideal.yaml
+# Both arms breathe gently — symmetric idle float animation.
+# Gives the robot a living, attentive quality while standing by.
+
+name: ideal
+description: "Both arms gentle idle float — robot looks alive and attentive"
+loop: true
+speed_multiplier: 0.7
+
+keyframes:
+  - time: 0.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "rest"
+
+  - time: 1.2
+    right_joints:
+      shoulder_pitch: 8
+      shoulder_yaw: 4
+      elbow: 10
+      wrist: 5
+    left_joints:
+      shoulder_pitch: 8
+      shoulder_yaw: 4
+      elbow: 10
+      wrist: 5
+    comment: "gentle rise — both float up"
+
+  - time: 2.5
+    right_joints:
+      shoulder_pitch: 5
+      shoulder_yaw: -3
+      elbow: 6
+      wrist: -3
+    left_joints:
+      shoulder_pitch: 5
+      shoulder_yaw: -3
+      elbow: 6
+      wrist: -3
+    comment: "sway — both drift slightly"
+
+  - time: 3.8
+    right_joints:
+      shoulder_pitch: 9
+      shoulder_yaw: 5
+      elbow: 12
+      wrist: 4
+    left_joints:
+      shoulder_pitch: 9
+      shoulder_yaw: 5
+      elbow: 12
+      wrist: 4
+    comment: "float up again — breathing feel"
+
+  - time: 5.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "back to rest — loop"

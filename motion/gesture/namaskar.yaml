@@ -1,0 +1,88 @@
+# namaskar.yaml
+# Namaste / Namaskar — both palms come together at chest height.
+# Perfectly symmetric: both arms raise, elbows bend inward,
+# wrists tilt forward, held briefly, then return.
+
+name: namaskar
+description: "Namaskar — both arms raise symmetrically, palms meet at chest"
+loop: false
+speed_multiplier: 0.85
+
+keyframes:
+  - time: 0.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "neutral — both arms hanging"
+
+  - time: 1.0
+    right_joints:
+      shoulder_pitch: 42
+      shoulder_yaw: 10
+      elbow: 80
+      wrist: -20
+    left_joints:
+      shoulder_pitch: -42
+      shoulder_yaw: 10
+      elbow: 80
+      wrist: -20
+    comment: "both arms rising — elbows bending inward toward centre"
+
+  - time: 1.6
+    right_joints:
+      shoulder_pitch: 45
+      shoulder_yaw: 10
+      elbow: 85
+      wrist: -25
+    left_joints:
+      shoulder_pitch: -45
+      shoulder_yaw: 10
+      elbow: 85
+      wrist: -25
+    comment: "palms meet at chest — namaskar position held"
+
+  - time: 2.4
+    right_joints:
+      shoulder_pitch: 45
+      shoulder_yaw: 10
+      elbow: 85
+      wrist: -25
+    left_joints:
+      shoulder_pitch: -45
+      shoulder_yaw: 10
+      elbow: 85
+      wrist: -25
+    comment: "hold namaskar pose"
+
+  - time: 3.2
+    right_joints:
+      shoulder_pitch: 42
+      shoulder_yaw: 10
+      elbow: 82
+      wrist: -22
+    left_joints:
+      shoulder_pitch: -42
+      shoulder_yaw: 10
+      elbow: 82
+      wrist: -22
+    comment: "slight bow — lowering hands toward waist height"
+
+  - time: 4.0
+    right_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    left_joints:
+      shoulder_pitch: 0
+      shoulder_yaw: 0
+      elbow: 0
+      wrist: 0
+    comment: "return to neutral"
