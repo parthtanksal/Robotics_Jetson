@@ -37,7 +37,7 @@ except ImportError:
     _HAS_CV2 = False
     print("[roboeyes] OpenCV not found — running demo mode (no camera)")
 
-# ── Constants ────────────────────────────────────────────────────────────────
+# ── Constants ──────────────────────────────────────────
 SCREEN_W  = 640
 SCREEN_H  = 240
 FPS       = 60
