@@ -1,0 +1,16 @@
+{
+    "model": "KYRO Hey Kyro",
+    "version": "1.0",
+    "training_epochs": 10,
+    "architecture": "Fully Connected Neural Network",
+    "input_shape": [
+        28,
+        96
+    ],
+    "positive_training_features": 40000,
+    "negative_training_features": 2355,
+    "positive_test_features": 2000,
+    "negative_test_features": 78,
+    "output": "Wake word probability",
+    "onnx_opset": 17
+}
