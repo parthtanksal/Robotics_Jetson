@@ -1,0 +1,14 @@
+{
+ "graphs": {
+  "decoder": 6915215,
+  "reader": 934318,
+  "word_encoder": 494120,
+  "writer_kv": 1168452,
+  "writer_mem": 147445
+ },
+ "other": {
+  "depth.bin.gz": 615166,
+  "old2new.npy.gz": 247546,
+  "spiece.model.gz": 2238533
+ }
+}

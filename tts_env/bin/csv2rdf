@@ -1,0 +1,6 @@
+#!/home/robo_core/Desktop/codebase/Robotics_Jetson/tts_env/bin/python
+import sys
+from rdflib.tools.csv2rdf import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())
