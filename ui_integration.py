@@ -99,7 +99,7 @@ CENTER_SMOOTH_TAU  = 0.04   # smoothing of detected face centre (sec)
 EYE_TRAVEL_X       = 190     # max px the eyes move horizontally
 EYE_TRAVEL_Y       = 15     # ... vertically (set 0 to track left/right only)
 DEAD_ZONE          = 0.04   # fraction of half-frame where eyes stay still
-INVERT_X           = False  # flip if the eyes follow the wrong way
+INVERT_X           = True  # flip if the eyes follow the wrong way
 INVERT_Y           = False
 GAZE_SMOOTH_TIME   = 0.12   # sec for eyes to reach target. lower = snappier, higher = silkier
 LERP_POS           = 0.20   # idle-wander glide (tracking uses the spring instead)
