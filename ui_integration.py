@@ -873,24 +873,26 @@ _MOOD_ALIAS = {"DEFAULT": NEUTRAL, "TIRED": SLEEPY}
 #   r_w r_h     width / height multiplier of the RIGHT eye only
 #   r_round     extra corner roundness for the RIGHT eye only (CURIOUS: right eye = circle)
 def _P(w, h, gap, slant=0.0, r_to=0.42, r_ti=0.42, r_bo=0.42, r_bi=0.42,
-       bite=0.0, yoff=0.0, r_w=1.0, r_h=1.0, r_round=0.0):
+       bite=0.0, yoff=0.0, l_w=1.0, l_h=1.0, r_w=1.0, r_h=1.0, l_round=0.0, r_round=0.0):
     return dict(w=w, h=h, gap=gap, slant=slant, r_to=r_to, r_ti=r_ti, r_bo=r_bo,
-                r_bi=r_bi, bite=bite, yoff=yoff, r_w=r_w, r_h=r_h, r_round=r_round)
+                r_bi=r_bi, bite=bite, yoff=yoff, l_w=l_w, l_h=l_h, r_w=r_w, r_h=r_h, l_round=l_round, r_round=r_round)
 
 
 EYE_POSES = {
-    NEUTRAL:   _P(130, 120, 33),                                   # two soft rounded squares
-    HAPPY:     _P(101, 120, 84, r_to=1.0, r_ti=1.0, r_bo=0.0, r_bi=0.0, bite=0.25),
-    SAD:       _P(97, 148, 87, slant=0.44, r_to=0.20, r_ti=0.25, r_bo=1.0, r_bi=1.0, yoff=0.01),
-    ANGRY:     _P(98, 148, 86, slant=-0.44, r_to=0.25, r_ti=0.20, r_bo=1.0, r_bi=1.0),
-    SURPRISED: _P(94, 163, 88, r_to=1.0, r_ti=1.0, r_bo=1.0, r_bi=1.0),          # tall capsules
-    SLEEPY:    _P(146, 75, 37, r_to=1.0, r_ti=1.0, r_bo=1.0, r_bi=1.0, yoff=0.03),  # flat capsules
-    CURIOUS:   _P(120, 114, 53, r_w=1.008, r_h=1.053, r_round=0.57),  # square + circle
+    NEUTRAL:   _P(180, 170, 40),                                   # two soft rounded squares
+    HAPPY:     _P(151, 170, 84, r_to=1.0, r_ti=1.0, r_bo=0.0, r_bi=0.0, bite=0.25),
+    SAD:       _P(147, 198, 87, slant=0.44, r_to=0.20, r_ti=0.25, r_bo=1.0, r_bi=1.0, yoff=0.01),
+    ANGRY:     _P(148, 198, 86, slant=-0.44, r_to=0.25, r_ti=0.20, r_bo=1.0, r_bi=1.0),
+    SURPRISED: _P(144, 213, 88, r_to=1.0, r_ti=1.0, r_bo=1.0, r_bi=1.0),          # tall capsules
+    SLEEPY:    _P(196, 125, 37, r_to=1.0, r_ti=1.0, r_bo=1.0, r_bi=1.0, yoff=0.03),  # flat capsules
+    CURIOUS:   _P(170, 164, 53, r_w=1.008, r_h=1.053, r_round=0.57),  # square + circle
 }
 
 # Spring per parameter: (omega = speed in rad/s, zeta = damping; <1 = tiny overshoot).
 # Different speeds per parameter make an expression change feel staggered and organic.
 EYE_SPRING = {
+    "l_w": (7.0, 0.78), "l_h": (7.0, 0.78),
+    "l_round": (6.5, 0.90),
     "w": (7.5, 0.78), "h": (7.5, 0.78), "gap": (7.0, 0.85),
     "slant": (6.0, 0.70),                                   # slant lags a little
     "r_to": (6.5, 0.90), "r_ti": (6.5, 0.90), "r_bo": (6.5, 0.90), "r_bi": (6.5, 0.90),
@@ -1202,12 +1204,12 @@ class RoboEyes:
         s.fill(BLACK)
         p = self._pose
         unit = EYE_SCALE * self._w / 640.0         # guide pixels -> canvas pixels
-        wl = max(4.0, p["w"] * unit)
-        wr = wl * max(0.05, p["r_w"])
+        wl = max(4.0, p["w"] * p["l_w"] * unit)
+        wr = max(4.0, p["w"] * p["r_w"] * unit)
         base_h = max(4.0, p["h"] * unit)
         # a blink squeezes the eye itself (no eyelid is drawn)
-        hl = base_h * max(0.035, 1.0 - self._lid_l * 0.965)
-        hr = base_h * max(0.05, p["r_h"]) * max(0.035, 1.0 - self._lid_r * 0.965)
+        hl = max(4.0, p["h"] * p["l_h"] * max(0.035, 1.0 - self._lid_l * 0.965))
+        hr = max(4.0, p["h"] * p["r_h"] * max(0.035, 1.0 - self._lid_r * 0.965))
         gap = max(0.0, p["gap"] * unit)
 
         cx, cy = self._w / 2.0, self._h / 2.0 + p["yoff"] * self._h
@@ -1221,10 +1223,24 @@ class RoboEyes:
         hi = (self._h - EYE_EDGE_MARGIN) - (cy + half_h)
         oy = _clamp(oy, lo, hi) if lo <= hi else (lo + hi) / 2.0
 
-        # the right eye is the mirror of the left; r_round lets it be rounder (CURIOUS circle)
-        left = (p["slant"], p["r_to"], p["r_ti"], p["r_bo"], p["r_bi"], p["bite"])
-        e = p["r_round"]
-        right = (p["slant"], p["r_to"] + e, p["r_ti"] + e, p["r_bo"] + e, p["r_bi"] + e, p["bite"])
+        el = p["l_round"]
+        left = (
+            p["slant"],
+            p["r_to"] + el,
+            p["r_ti"] + el,
+            p["r_bo"] + el,
+            p["r_bi"] + el,
+            p["bite"],
+        )
+        er = p["r_round"]
+        right = (
+            p["slant"],
+            p["r_to"] + er,
+            p["r_ti"] + er,
+            p["r_bo"] + er,
+            p["r_bi"] + er,
+            p["bite"],
+        )
 
         y = cy + oy
         spr, sx, sy = self._sprite(wl, hl, left, False)
@@ -1358,10 +1374,13 @@ def main(argv=None):
                           show_debug=SHOW_DEBUG_AT_START or args.debug)
     tracker.start()
 
-    eyes.set_mood(TIRED)
+    eyes.set_mood(CURIOUS)
     eyes.set_autoblinker(ON, 5, 2)
     eyes.set_idle_mode(ON, 4, 2)
     eyes_set_emotion("neutral")
+    
+    startup_started = time.monotonic()
+    startup_complete = False
 
     font = pygame.font.SysFont("monospace", 13)
     font_b = pygame.font.SysFont("monospace", 13, bold=True)
@@ -1444,6 +1463,61 @@ def main(argv=None):
                 elif anim == "confused": eyes.anim_confused()
                 last_applied = emotion
 
+            if not startup_complete:
+                elapsed = time.monotonic() - startup_started
+
+                neutral_pose = dict(EYE_POSES[NEUTRAL])
+                startup_pose = dict(neutral_pose)
+
+                # Each phase lasts 0.75 seconds: right, centre, left, centre.
+                phase = min(int(elapsed / 0.75), 3)
+                phase_t = (elapsed - phase * 0.75) / 0.75
+
+                # Smoothstep easing avoids abrupt starts/stops.
+                blend = phase_t * phase_t * (3.0 - 2.0 * phase_t)
+
+                # Offset range: use 70% of the normal horizontal gaze range.
+                gaze_right = eyes._positions[E][0] * 0.70
+                gaze_left = eyes._positions[W][0] * 0.70
+                
+                if phase == 0:  # centre -> right
+                    eyes.set_offset(gaze_right * blend, 0.0)
+                    startup_pose["w"] = neutral_pose["w"] * (1.0 - 0.06 * blend)
+                    startup_pose["h"] = neutral_pose["h"] * (1.0 - 0.06 * blend)
+                    startup_pose["r_w"] = 1.08
+                    startup_pose["r_h"] = 1.08
+                    startup_pose["r_round"] = 0.57 * blend
+                    
+                elif phase == 1:  # right -> centre
+                    eyes.set_offset(gaze_right * (1.0 - blend), 0.0)
+                    startup_pose["w"] = neutral_pose["w"] * (0.94 + 0.06 * blend)
+                    startup_pose["h"] = neutral_pose["h"] * (0.94 + 0.06 * blend)
+                    startup_pose["r_w"] = 1.08 - 0.08 * blend
+                    startup_pose["r_h"] = 1.08 - 0.08 * blend
+                    startup_pose["r_round"] = 0.57 * (1.0 - blend)
+                    
+                elif phase == 2:  # centre -> left
+                    eyes.set_offset(gaze_left * blend, 0.0)
+                    startup_pose["l_w"] = 1.0 + 0.08 * blend
+                    startup_pose["l_h"] = 1.0 + 0.08 * blend
+                    startup_pose["r_w"] = 1.0 - 0.06 * blend
+                    startup_pose["r_h"] = 1.0 - 0.06 * blend
+                    startup_pose["l_round"] = 0.57 * blend
+                    
+                else:  # left -> centre
+                    eyes.set_offset(gaze_left * (1.0 - blend), 0.0)
+                    startup_pose["l_w"] = 1.08 - 0.08 * blend
+                    startup_pose["l_h"] = 1.08 - 0.08 * blend
+                    startup_pose["r_w"] = 0.94 + 0.06 * blend
+                    startup_pose["r_h"] = 0.94 + 0.06 * blend
+                    startup_pose["l_round"] = 0.57 * (1.0 - blend)
+                    
+                eyes._ptarget = startup_pose
+                
+                if elapsed >= 3.0:
+                    startup_complete = True
+                    eyes._ptarget = EYE_POSES[NEUTRAL]
+                    eyes.set_offset(0.0, 0.0)
             eyes.update(dt)
 
             # ── render ───────────────────────────────────────────────
