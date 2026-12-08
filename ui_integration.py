@@ -1484,8 +1484,8 @@ def main(argv=None):
                     eyes.set_offset(gaze_right * blend, 0.0)
                     startup_pose["w"] = neutral_pose["w"] * (1.0 - 0.06 * blend)
                     startup_pose["h"] = neutral_pose["h"] * (1.0 - 0.06 * blend)
-                    startup_pose["r_w"] = 1.08
-                    startup_pose["r_h"] = 1.08
+                    startup_pose["r_w"] = 1.20
+                    startup_pose["r_h"] = 1.20
                     startup_pose["r_round"] = 0.57 * blend
                     
                 elif phase == 1:  # right -> centre
@@ -1498,8 +1498,8 @@ def main(argv=None):
                     
                 elif phase == 2:  # centre -> left
                     eyes.set_offset(gaze_left * blend, 0.0)
-                    startup_pose["l_w"] = 1.0 + 0.08 * blend
-                    startup_pose["l_h"] = 1.0 + 0.08 * blend
+                    startup_pose["l_w"] = 1.0 + 0.20 * blend
+                    startup_pose["l_h"] = 1.0 + 0.20 * blend
                     startup_pose["r_w"] = 1.0 - 0.06 * blend
                     startup_pose["r_h"] = 1.0 - 0.06 * blend
                     startup_pose["l_round"] = 0.57 * blend
