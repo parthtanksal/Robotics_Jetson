@@ -700,6 +700,7 @@ class FaceTracker(threading.Thread):
         self.show_debug = show_debug
         self._lock = threading.Lock()
         self._running = True
+        self.start_gate = threading.Event()
         self.cam_w, self.cam_h = CAM_W, CAM_H
 
         self._dz_x = self._dz_y = False
@@ -712,7 +713,9 @@ class FaceTracker(threading.Thread):
         self._recog_busy = False
         self._debug_was_on = False
 
-    def stop(self): self._running = False
+    def stop(self):
+        self._running = False
+        self.start_gate.set()
 
     @staticmethod
     def _dz(v, active):
@@ -740,6 +743,8 @@ class FaceTracker(threading.Thread):
         last_id = 0
         min_dt = 1.0 / DETECT_MAX_FPS if DETECT_MAX_FPS > 0 else 0.0
         while self._running:
+            if not self.start_gate.wait(timeout=0.05):
+                continue
             t_loop = time.time()
             frame = None
             if self.cam is not None:
@@ -1518,6 +1523,7 @@ def main(argv=None):
                     startup_complete = True
                     eyes._ptarget = EYE_POSES[NEUTRAL]
                     eyes.set_offset(0.0, 0.0)
+                    tracker.start_gate.set()
             eyes.update(dt)
 
             # ── render ───────────────────────────────────────────────
