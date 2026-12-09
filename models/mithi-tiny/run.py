@@ -220,29 +220,85 @@ def token_words(ids):
 
 
 # ---------------------------------------------------------------- long text
+# def split_text(text, lang, limit=400):
+#     """The whole text if its phonemes fit, else sentences (and, if still too long, comma pieces) under the limit.
+#     Odia ୱ is written ବ (espeak-ng spells ୱ words letter by letter)."""
+#     text = " ".join(text.split())
+#     if lang == "or":
+#         text = text.replace("ୱ", "ବ")
+#     if len(phonemes(text, lang)[1]) <= limit:
+#         return [text]
+#     parts = [s.strip() for s in re.split(r"(?<=[.!?।॥])\s+", text) if s.strip()]
+#     out = []
+#     for s in parts:
+#         if len(phonemes(s, lang)[1]) <= limit:
+#             out.append(s)
+#             continue
+#         cur = ""
+#         for piece in re.split(r"(?<=[,;:])\s+", s):
+#             if cur and len(phonemes(cur + " " + piece, lang)[1]) > limit:
+#                 out.append(cur)
+#                 cur = piece
+#             else:
+#                 cur = (cur + " " + piece).strip()
+#         if cur:
+#             out.append(cur)
+#     return out
+
 def split_text(text, lang, limit=400):
-    """The whole text if its phonemes fit, else sentences (and, if still too long, comma pieces) under the limit.
-    Odia ୱ is written ବ (espeak-ng spells ୱ words letter by letter)."""
+    """Split at natural punctuation first; split oversized clauses at word boundaries."""
     text = " ".join(text.split())
+
     if lang == "or":
         text = text.replace("ୱ", "ବ")
-    if len(phonemes(text, lang)[1]) <= limit:
+
+    def phoneme_count(s):
+        return len(phonemes(s, lang)[1])
+
+    if phoneme_count(text) <= limit:
         return [text]
-    parts = [s.strip() for s in re.split(r"(?<=[.!?।॥])\s+", text) if s.strip()]
+
+    # Prefer sentence boundaries, then commas/semicolons/colons.
+    sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?।॥])\s+", text)
+        if s.strip()
+    ]
+
     out = []
-    for s in parts:
-        if len(phonemes(s, lang)[1]) <= limit:
-            out.append(s)
+
+    for sentence in sentences:
+        if phoneme_count(sentence) <= limit:
+            out.append(sentence)
             continue
-        cur = ""
-        for piece in re.split(r"(?<=[,;:])\s+", s):
-            if cur and len(phonemes(cur + " " + piece, lang)[1]) > limit:
-                out.append(cur)
-                cur = piece
-            else:
-                cur = (cur + " " + piece).strip()
-        if cur:
-            out.append(cur)
+
+        clauses = [
+            c.strip()
+            for c in re.split(r"(?<=[,;:])\s+", sentence)
+            if c.strip()
+        ]
+
+        for clause in clauses:
+            if phoneme_count(clause) <= limit:
+                out.append(clause)
+                continue
+
+            # Fallback: split long clauses at word boundaries.
+            words = clause.split()
+            current = []
+
+            for word in words:
+                candidate = " ".join(current + [word])
+
+                if current and phoneme_count(candidate) > limit:
+                    out.append(" ".join(current))
+                    current = [word]
+                else:
+                    current.append(word)
+
+            if current:
+                out.append(" ".join(current))
+
     return out
 '''),
     'mithi_tts.kokoro': (True, r'''"""Kokoro-82M text encoder and iSTFTNet decoder (hexgrad/kokoro, Apache-2.0), vendored unchanged except for imports."""
@@ -6243,27 +6299,63 @@ class Mithi:
     # ------------------------------------------------------------------ one sentence
     @torch.no_grad()
     def synth_sentence(self, text, lang, voice, seed=0):
+        import time
+
         s, dev = self.settings, self.dev
+        timings = {}
+
+        def sync():
+            if dev.type == "cuda":
+                torch.cuda.synchronize()
+
+        def start():
+            sync()
+            return time.perf_counter()
+
+        def stop(name, t0):
+            sync()
+            timings[name] = time.perf_counter() - t0
+
+        t0 = start()
         torch.manual_seed(seed)
+
         norm, ps = fe.phonemes(text, lang)
         ids = torch.LongTensor([0, *[i for i in map(self.vocab.get, ps) if i is not None], 0])
         words = fe.words_of(text, norm)
         tok_word, n_groups = fe.token_words(ids.tolist())
+
         if n_groups == len(words):
             wv, _ = self.text_enc.word_vectors(" ".join(words), WRITER_LANGS.index(lang))
             tw = torch.tensor(tok_word)
             word_vec, has = wv[tw.clamp(min=0)][None], (tw >= 0)[None].to(dev)
-        else:                                               # word / phoneme groups disagree: phonemes only
+        else:
             word_vec = torch.zeros(1, len(ids), self.text_enc.dim, device=dev)
             has = torch.zeros(1, len(ids), dtype=torch.bool, device=dev)
+
+        stop("text_prep_and_word_vectors", t0)
+
+        t0 = start()
         x = ids[None].to(dev)
         spk = torch.tensor([self.voices.index(voice)], device=dev)
-        H = self.writer.read(x, word_vec, has, spk, torch.tensor([WRITER_LANGS.index(lang)], device=dev),
-                             torch.zeros_like(x, dtype=torch.bool))
+        H = self.writer.read(
+            x, word_vec, has, spk,
+            torch.tensor([WRITER_LANGS.index(lang)], device=dev),
+            torch.zeros_like(x, dtype=torch.bool)
+        )
+        stop("writer_read", t0)
+
+        t0 = start()
         head_temp = {k: s["voicing_temp"] for k in ("voiced", "uv0", "uv1")}
-        dec_ids, codes = self.writer.sample(H, ids, fe.PAUSE_IDS, temp=s["writer_temp"], top_p=s["writer_top_p"],
-                                            head_temp=head_temp)
-        codes[[0, -1], 0] = codes[[0, -1], 0].clamp(max=s["edge_max"])      # short silence at both ends
+        dec_ids, codes = self.writer.sample(
+            H, ids, fe.PAUSE_IDS,
+            temp=s["writer_temp"],
+            top_p=s["writer_top_p"],
+            head_temp=head_temp
+        )
+        codes[[0, -1], 0] = codes[[0, -1], 0].clamp(max=s["edge_max"])
+        stop("writer_sample", t0)
+
+        t0 = start()
         dur, f0, en = decode(codes[:, :P5_COLS].numpy())
         f0 = f0 * np.float32(2 ** (s["pitch_shift"] / 12))
         y = dec_ids[None].to(dev)
@@ -6271,15 +6363,59 @@ class Mithi:
         aln = torch.zeros(1, y.shape[1], T, device=dev)
         aln[0, torch.repeat_interleave(torch.arange(y.shape[1], device=dev), torch.from_numpy(dur).to(dev)),
             torch.arange(T, device=dev)] = 1
+        stop("decode_and_alignment", t0)
+
+        t0 = start()
         ref = self.packs[voice][min(len(ps), len(self.packs[voice])) - 1]
-        h = self.kokoro.text_encoder(y, torch.tensor([y.shape[1]], device=dev), torch.zeros_like(y, dtype=torch.bool)) @ aln
-        audio = self.kokoro.decoder(h, torch.from_numpy(f0)[None].to(dev), torch.from_numpy(en)[None].to(dev), ref[:, :128])
-        return audio.squeeze().float().cpu().numpy()
+        h = self.kokoro.text_encoder(
+            y, torch.tensor([y.shape[1]], device=dev),
+            torch.zeros_like(y, dtype=torch.bool)
+        ) @ aln
+        stop("kokoro_text_encoder", t0)
+
+        t0 = start()
+        audio = self.kokoro.decoder(
+            h,
+            torch.from_numpy(f0)[None].to(dev),
+            torch.from_numpy(en)[None].to(dev),
+            ref[:, :128]
+        )
+        stop("kokoro_decoder", t0)
+
+        t0 = start()
+        result = audio.squeeze().float().cpu().numpy()
+        stop("copy_audio_to_cpu", t0)
+
+        print(
+            "[TTS profile] "
+            + " | ".join(f"{name}={seconds:.3f}s" for name, seconds in timings.items())
+            + f" | total={sum(timings.values()):.3f}s"
+        )
+        return result
 
     # ------------------------------------------------------------------ any length
     def split(self, text, lang):
         """The pieces synthesize() reads: the whole text, or sentences / comma pieces when it is long."""
         return fe.split_text(text, lang, self.settings["max_phonemes_per_piece"])
+        
+    def iter_synthesize(self, text, lang="hi", voice="charvi", seed=None, gap=0.15):
+        """Yield completed audio pieces at 24 kHz; existing synthesize() remains unchanged."""
+        if lang not in fe.LANGS:
+            raise ValueError(f"unknown language {lang} (one of {', '.join(fe.LANGS)})")
+        if voice not in self.voices:
+            raise ValueError(f"unknown voice {voice} (one of {', '.join(self.voices)})")
+        if not text or not text.strip():
+            raise ValueError("empty text")
+
+        seed = self.settings["seed"] if seed is None else seed
+        silence = np.zeros(int(gap * SR), np.float32)
+
+        for i, piece in enumerate(self.split(text, lang)):
+            # if i and piece[i - 1].rstrip().endswith((".", "!", "?", "।", "॥")):
+            #     yield silence
+
+            audio = self.synth_sentence(piece, lang, voice, seed).astype(np.float32)
+            yield np.clip(audio, -1.0, 1.0)
 
     def synthesize(self, text, lang="hi", voice="charvi", seed=None, gap=0.15):
         """Text of any length -> audio at 24 kHz in [-1, 1]. Long text is read sentence by sentence."""
