@@ -6411,8 +6411,8 @@ class Mithi:
         silence = np.zeros(int(gap * SR), np.float32)
 
         for i, piece in enumerate(self.split(text, lang)):
-            # if i and piece[i - 1].rstrip().endswith((".", "!", "?", "।", "॥")):
-            #     yield silence
+            if i and piece[i - 1].rstrip().endswith((".", "!", "?", "।", "॥")):
+                yield silence
 
             audio = self.synth_sentence(piece, lang, voice, seed).astype(np.float32)
             yield np.clip(audio, -1.0, 1.0)
