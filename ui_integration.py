@@ -114,7 +114,8 @@ GREET_CONFIRMATIONS = 2     # matching recognitions in a row before greeting (av
 GREET_EMOTION      = "happy"  # eye emotion during a greeting (None = leave emotion alone)
 GREET_PERSIST      = False  # True = remember cooldowns across program restarts
 GREET_PERSIST_FILE = ".greet_log.json"
-GROUP_LOOK_SEC     = 3.0    # nobody left to greet: switch who it looks at every N sec
+SIZE_SMOOTH_TAU     = 0.5   # sec: face size is averaged this long before judging who is closest
+FOCUS_SWITCH_MARGIN = 1.25  # someone else must look this many times bigger (area) to take over focus
                             # (0 = always look at the biggest / closest face)
 CONFIRM_RETRY_SEC  = 0.3    # retry delay while confirming a first match
 REVERIFY_SEC       = 6.0    # re-check identified faces (catches people swapping places)
@@ -541,6 +542,7 @@ class _Track:
         self.cx, self.cy = box.x + box.w / 2.0, box.y + box.h / 2.0
         self.sx, self.sy = self.cx, self.cy          # smoothed centre
         self.w, self.h = box.w, box.h
+        self.sa = float(box.w * box.h)
         self.first_seen = self.last_seen = self.last_t = now
         self.box = box
         self.name = None                             # confirmed identity
@@ -567,6 +569,7 @@ class PeopleManager:
         self.attention_id = None
         self._att_since = 0.0
         self._lock_until = 0.0
+        self._after_greet = False
 
     # ── tracking ─────────────────────────────────────────────────────────
     def update(self, boxes, now):
@@ -599,6 +602,7 @@ class PeopleManager:
         t.cx, t.cy = b.x + b.w / 2.0, b.y + b.h / 2.0
         t.sx += (t.cx - t.sx) * a
         t.sy += (t.cy - t.sy) * a
+        t.sa += (b.w * b.h - t.sa) * (1.0 - math.exp(-dt / max(1e-3, SIZE_SMOOTH_TAU)))
         t.w, t.h = b.w, b.h
         t.last_seen = t.last_t = now
         t.box = b
@@ -671,16 +675,18 @@ class PeopleManager:
             self.book.mark(t.name, now)
             self._set_attention(t, now)
             self._lock_until = now + GREET_HOLD_SEC
+            self._after_greet = True
             return t, GreetEvent(t.name, t.id, now)
 
         # 3. everyone here has been greeted (or is unknown): just look at the people
-        if GROUP_LOOK_SEC <= 0 or cur is None:
-            target = max(vis, key=lambda x: x.w * x.h)
-        elif len(vis) > 1 and now - self._att_since >= GROUP_LOOK_SEC:
-            order = sorted(vis, key=lambda x: x.sx)        # sweep left -> right
-            target = order[(order.index(cur) + 1) % len(order)]
+        closest = max(vis, key=lambda x: x.sa)
+        if cur is None or self._after_greet:
+            target = closest                       # first pick / right after the greetings
+        elif closest is not cur and closest.sa > cur.sa * FOCUS_SWITCH_MARGIN:
+            target = closest                       # someone clearly closer walked up
         else:
-            target = cur
+            target = cur                           # hold: no ping-pong
+        self._after_greet = False
         if target is not cur:
             self._set_attention(target, now)
         return target, None
