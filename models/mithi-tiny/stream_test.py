@@ -15,18 +15,18 @@ from run import Mithi
 SAMPLE_RATE = 24000
 GAP_SECONDS = 0.15
 START_BUFFER_SENTENCES = 2
-LANG = "en"  
+LANG = "mr"  
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 tts = Mithi(device=device)
 
 text = (
-    "Hello! My name is Kyro. "
-    "I can help you find information and answer questions. "
-    "What would you like to talk about today? "
-    "You can ask me a question or tell me what you need help with. "
-    "I will try to give you a clear and useful answer. "
-    "Let's get started!"
+    "नमस्कार! माझं नाव काइरो आहे. "
+    "मी तुम्हाला माहिती शोधण्यात आणि प्रश्नांची उत्तरं देण्यात मदत करू शकतो. "
+    "आज तुम्हाला कोणत्या विषयाबद्दल बोलायचं आहे? "
+    "तुम्ही एखादा प्रश्न विचारू शकता किंवा एखादं काम सांगू शकता. "
+    "मी शक्य तितक्या सोप्या आणि स्पष्ट भाषेत उत्तर देण्याचा प्रयत्न करेन. "
+    "चला, सुरुवात करूया!"
 )
 
 audio_queue = queue.Queue()
