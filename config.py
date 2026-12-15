@@ -963,6 +963,8 @@ MIC_SAMPLE_RATE = 16000
 
 MIC_CHANNELS = 1
 
+STT_HOLD_AFTER_TRANSCRIPT = False
+
 
 # ============================================================
 # SILERO ONNX VAD

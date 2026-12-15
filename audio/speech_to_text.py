@@ -360,6 +360,18 @@ class SpeechToTextService:
             1, int(_cfg("VAD_PRE_SPEECH_DURATION", 0.5) / block_seconds)
         )
 
+        # One utterance at a time.  The microphone is closed from the moment
+        # an utterance ends until its transcription is finished, so noise and
+        # other people talking during that time are never heard.
+        #
+        # False: the mic reopens automatically after each transcription.
+        # True : the mic stays closed after a transcript until the program
+        #        calls resume_listening() (use it while the robot replies, so
+        #        ROBO does not hear its own voice).
+        self.hold_after_transcript: bool = _cfg(
+            "STT_HOLD_AFTER_TRANSCRIPT", False
+        )
+
         self.save_debug_wav: bool = _cfg("STT_SAVE_DEBUG_WAV", True)
         self.debug_wav_path: str = _cfg(
             "STT_DEBUG_WAV_PATH", "/tmp/robo_last_utterance.wav"
@@ -375,7 +387,9 @@ class SpeechToTextService:
         self._stream = None
         self._running = threading.Event()
         self._stop_event = threading.Event()
-        self._muted = threading.Event()
+        self._muted = threading.Event()       # closed by the application
+        self._busy = threading.Event()        # closed while transcribing
+        self._asr_active = threading.Event()  # Whisper is working right now
         self._lock = threading.Lock()
         self._overflow_count = 0
 
@@ -483,6 +497,8 @@ class SpeechToTextService:
             self.vad.reset_states()
             self._stop_event.clear()
             self._muted.clear()
+            self._busy.clear()
+            self._asr_active.clear()
             self._drain(self._audio_queue)
             self._drain(self._utterance_queue)
 
@@ -541,10 +557,46 @@ class SpeechToTextService:
     def mute(self) -> None:
         """Ignore microphone input (call while the robot is speaking)."""
         self._muted.set()
+        self._drain(self._audio_queue)
 
     def unmute(self) -> None:
+        """Undo mute().  Does not reopen a mic that is busy transcribing."""
         self._drain(self._audio_queue)
         self._muted.clear()
+
+        if self.is_running() and self.state == "listening":
+            print("[STT] Listening...")
+
+    def resume_listening(self) -> None:
+        """
+        Reopen the microphone for the next utterance.
+
+        Only needed when STT_HOLD_AFTER_TRANSCRIPT is True (call it after the
+        robot has finished replying).  Ignored while a transcription is still
+        running, so it can never reopen the mic too early.
+        """
+        if self._asr_active.is_set() or not self._utterance_queue.empty():
+            return
+
+        self._drain(self._audio_queue)
+        self._busy.clear()
+        self._muted.clear()
+
+        if self.is_running():
+            print("[STT] Listening...")
+
+    @property
+    def state(self) -> str:
+        """stopped | listening | processing | waiting | muted"""
+        if not self.is_running():
+            return "stopped"
+        if self._muted.is_set():
+            return "muted"
+        if self._busy.is_set():
+            if self._asr_active.is_set() or not self._utterance_queue.empty():
+                return "processing"
+            return "waiting"   # transcript delivered, hold mode, mic closed
+        return "listening"
 
     # ========================================================
     # TRANSCRIPT QUEUES
@@ -606,6 +658,10 @@ class SpeechToTextService:
         if status and status.input_overflow:
             self._overflow_count += 1
 
+        # Mic closed (transcribing, or muted by the program): discard.
+        if self._busy.is_set() or self._muted.is_set():
+            return
+
         block = indata[:, 0] if indata.shape[1] == 1 else indata.mean(axis=1)
         block = np.array(block, dtype=np.float32, copy=True)
 
@@ -660,7 +716,7 @@ class SpeechToTextService:
                         "Microphone overflow (total %d).", reported_overflows
                     )
 
-                if self._muted.is_set():
+                if self._muted.is_set() or self._busy.is_set():
                     if active or start_count or pre_buffer:
                         reset()
                     continue
@@ -711,6 +767,12 @@ class SpeechToTextService:
                     print("[STT] Too little speech, ignored.")
                     continue
 
+                # Close the microphone NOW.  Anything captured from here
+                # until the transcription is done is thrown away.
+                self._busy.set()
+                self._drain(self._audio_queue)
+                print("[STT] Mic closed while transcribing.")
+
                 self._submit_utterance(utterance)
 
         except Exception:
@@ -744,20 +806,41 @@ class SpeechToTextService:
             except queue.Empty:
                 continue
 
+            self._asr_active.set()
+            published = False
+
             try:
                 if self.save_debug_wav:
                     self._save_debug_wav(utterance)
 
                 result = self.transcribe_array(utterance)
 
+                if result is not None:
+                    self.last_result = result
+                    self._text_queue.put(result.text)
+                    self._result_queue.put(result)
+                    published = True
+
             except Exception:
                 logger.exception("Transcription failed.")
-                continue
 
-            if result is not None:
-                self.last_result = result
-                self._text_queue.put(result.text)
-                self._result_queue.put(result)
+            finally:
+                self._asr_active.clear()
+                self._finish_turn(published)
+
+    def _finish_turn(self, published: bool) -> None:
+        """Transcription is done: decide whether to reopen the microphone."""
+
+        if published and self.hold_after_transcript:
+            print("[STT] Mic stays closed until resume_listening().")
+            return
+
+        # Discard anything that slipped into the queue meanwhile, then reopen.
+        self._drain(self._audio_queue)
+        self._busy.clear()
+
+        if not self._muted.is_set():
+            print("[STT] Listening...")
 
     def _save_debug_wav(self, audio: np.ndarray) -> None:
         try:
@@ -1139,6 +1222,7 @@ class SpeechToTextService:
     def get_status(self) -> dict:
         return {
             "running": self.is_running(),
+            "state": self.state,
             "device": self.device,
             "model": self.model_name,
             "languages": self.allowed_languages,
